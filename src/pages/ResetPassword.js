@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import API from "../services/api";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -9,6 +9,21 @@ export default function ResetPassword() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Verify token on mount
+  useEffect(() => {
+    const verifyToken = async () => {
+      try {
+        await API.get(`/auth/verify-token/${token}`);
+        setLoading(false);
+      } catch (err) {
+        setError(err.response?.data?.message || "Invalid or expired token");
+        setLoading(false);
+      }
+    };
+    verifyToken();
+  }, [token]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -16,15 +31,18 @@ export default function ResetPassword() {
     setError(null);
 
     try {
-      const res = await API.post(`/auth/reset-password/${token}`, {
-        password,
-      });
-      setMessage("Password reset successful!");
+      await API.post(`/auth/reset-password/${token}`, { password });
+      setMessage("Password reset successful! Redirecting to login...");
       setTimeout(() => navigate("/login"), 2000);
     } catch (err) {
       setError(err.response?.data?.message || "Error resetting password");
     }
   };
+
+  if (loading) return <p>Verifying token...</p>;
+
+  if (error)
+    return <div className="alert alert-danger text-center mt-3">{error}</div>;
 
   return (
     <div className="row justify-content-center">
@@ -32,7 +50,6 @@ export default function ResetPassword() {
         <h2>Reset Password</h2>
 
         {message && <div className="alert alert-success">{message}</div>}
-        {error && <div className="alert alert-danger">{error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
